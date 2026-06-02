@@ -1,0 +1,27 @@
+import '../../domain/entities/todo.dart';
+import '../model/todo_hive_model.dart';
+
+extension TodoHiveModelToDomain on TodoHiveModel {
+  Todo toDomain() {
+    // Backward compatibility: older records may have no dueAt or category.
+    return Todo(
+      id: id,
+      title: title,
+      isCompleted: isCompleted,
+      dueAt: dueAt ?? DateTime.now(),
+      category: category ?? 'Personal',
+    );
+  }
+}
+
+extension TodoDomainToHiveModel on Todo {
+  TodoHiveModel toHiveModel() {
+    return TodoHiveModel(
+      id: id,
+      title: title,
+      isCompleted: isCompleted,
+      dueAt: dueAt,
+      category: category,
+    );
+  }
+}
