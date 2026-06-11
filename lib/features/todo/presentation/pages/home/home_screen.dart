@@ -86,13 +86,13 @@ class HomeScreenState extends State<HomeScreen>
       height: 48,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 15),
         itemCount: _categories.length,
         itemBuilder: (context, index) {
           final category = _categories[index];
           final isSelected = _selectedCategory == category;
           return Padding(
-            padding: const EdgeInsets.only(right: 5),
+            padding: const EdgeInsets.only(right: 3),
             child: ChoiceChip(
               label: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -105,7 +105,7 @@ class HomeScreenState extends State<HomeScreen>
                         : AppColors.getTextColor(context)
                             .withValues(alpha: 0.7),
                   ),
-                  const SizedBox(width: 3),
+                  const SizedBox(width: 1),
                   Text(category),
                 ],
               ),
