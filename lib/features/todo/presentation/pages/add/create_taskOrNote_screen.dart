@@ -66,7 +66,6 @@ class _CreateTaskOrNoteScreenState extends State<CreateTaskOrNoteScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: AppGradient(
         child: Column(
@@ -123,14 +122,14 @@ class _CreateTaskOrNoteScreenState extends State<CreateTaskOrNoteScreen>
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2E2E2A) : const Color(0xFFE4E2D0),
+        color: AppColors.getSurfaceVariant(context),
         borderRadius: BorderRadius.circular(30),
       ),
       child: IntrinsicWidth(
         child: TabBar(
           controller: controller,
           indicator: BoxDecoration(
-            color: isDark ? const Color(0xFF4A4A38) : const Color(0xFFDCE2AA),
+            color: isDark ? AppColors.accentMuted : AppColors.accentMutedLight,
             borderRadius: BorderRadius.circular(30),
           ),
           indicatorSize: TabBarIndicatorSize.tab,
@@ -156,7 +155,7 @@ class _CreateTaskOrNoteScreenState extends State<CreateTaskOrNoteScreen>
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        backgroundColor: isDark ? AppColors.surface : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: AppColors.getBorderColor(context)),

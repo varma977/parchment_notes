@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 
 import 'package:taskee/features/note/data/datasource/hive_note_local_datasource.dart';
+import 'package:taskee/features/shared/cubit/permission_cubit.dart';
 import 'package:taskee/features/note/data/datasource/note_local_datasource.dart';
 import 'package:taskee/features/note/data/repository/note_repository_impl.dart';
 import 'package:taskee/features/note/domain/repository/note_repository.dart';
@@ -12,7 +13,7 @@ import 'package:taskee/features/note/presentation/bloc/note_bloc.dart';
 import 'package:taskee/features/todo/data/datasource/hive_todo_local_datasource.dart';
 import 'package:taskee/features/todo/data/datasource/notification_service.dart';
 import 'package:taskee/features/todo/data/datasource/todo_local_datasource.dart';
-import 'package:taskee/features/todo/data/repositorie/todo_repository_impl.dart';
+import 'package:taskee/features/todo/data/repositories/todo_repository_impl.dart';
 import 'package:taskee/features/todo/domain/repositories/todo_repository.dart';
 import 'package:taskee/features/todo/domain/usecases/add_todo.dart';
 import 'package:taskee/features/todo/domain/usecases/cancel_task_notification.dart';
@@ -32,6 +33,7 @@ Future<void> configureDependencies({
 }) async {
   // ── Notification ──────────────────────────────────────
   getIt.registerLazySingleton<NotificationService>(() => NotificationService());
+  getIt.registerFactory<PermissionCubit>(() => PermissionCubit(getIt()));
   getIt.registerLazySingleton<ScheduleTaskNotification>(
     () => ScheduleTaskNotification(getIt()),
   );

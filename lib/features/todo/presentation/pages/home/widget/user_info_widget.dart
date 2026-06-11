@@ -5,6 +5,7 @@ import 'package:taskee/app/extension/size_extension.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
 import 'package:taskee/features/shared/cubit/theme_cubit.dart';
+import 'package:taskee/features/shared/widgets/app_icon_switcher.dart';
 
 class UserInfoWidget extends StatefulWidget {
   const UserInfoWidget({super.key});
@@ -59,7 +60,7 @@ class _UserInfoWidgetState extends State<UserInfoWidget> {
       builder: (context) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          backgroundColor: isDark ? AppColors.surface : Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: AppColors.getBorderColor(context)),
@@ -107,6 +108,10 @@ class _UserInfoWidgetState extends State<UserInfoWidget> {
   Widget build(BuildContext context) {
     final themeMode = context.watch<ThemeCubit>().state;
     final isDark = themeMode == ThemeMode.dark;
+    final accent = isDark ? AppColors.accent : AppColors.accentLight;
+    final surfaceVar = isDark
+        ? AppColors.surfaceVariant
+        : AppColors.surfaceVariantLight;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -123,23 +128,32 @@ class _UserInfoWidgetState extends State<UserInfoWidget> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              IconButton(
-                onPressed: () => context.read<ThemeCubit>().toggleTheme(),
-                icon: Icon(
-                  isDark ? Icons.wb_sunny_rounded : Icons.mode_night_rounded,
-                  color:
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () => showAppSettingsSheet(context),
+                    icon: Icon(Icons.tune_rounded, color: accent, size: 22),
+                    style: IconButton.styleFrom(
+                      backgroundColor: surfaceVar,
+                      padding: const EdgeInsets.all(10),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: () => context.read<ThemeCubit>().toggleTheme(),
+                    icon: Icon(
                       isDark
-                          ? const Color(0xFFD4E157)
-                          : const Color(0xFF6A7712),
-                  size: 24,
-                ),
-                style: IconButton.styleFrom(
-                  backgroundColor:
-                      isDark
-                          ? const Color(0xFF2E2E2A)
-                          : const Color(0xFFE4E2D0),
-                  padding: const EdgeInsets.all(10),
-                ),
+                          ? Icons.wb_sunny_rounded
+                          : Icons.mode_night_rounded,
+                      color: accent,
+                      size: 24,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: surfaceVar,
+                      padding: const EdgeInsets.all(10),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

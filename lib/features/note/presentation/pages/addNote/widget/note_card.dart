@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:taskee/app/extension/capital_firstletter_extension.dart';
-import 'package:taskee/features/note/domain/entities/note.dart';
+import 'package:taskee/app/helper/category_utils.dart';
 import 'package:taskee/app/theme/app_typography.dart';
+import 'package:taskee/features/note/domain/entities/note.dart';
 
 const List<Color> kNoteCardColors = [
-  Color(0xFFE8ECC8), // 0: Warm Olive Gold (default)
-  Color(0xFFFFECE0), // 1: Warm Peach Cream
-  Color(0xFFE3F2FD), // 2: Cool Sky Blue
-  Color(0xFFF3E5F5), // 3: Lavender Purple
-  Color(0xFFFFF0F5), // 4: Rose Pink
-  Color(0xFFE8F5E9), // 5: Mint Sage Green
+  Color(0xFFEEF0FF), // 0: Soft Indigo
+  Color(0xFFFFF4EE), // 1: Warm Peach
+  Color(0xFFEDF9F6), // 2: Mint Teal
+  Color(0xFFF5EEFF), // 3: Soft Lavender
+  Color(0xFFFFF0F3), // 4: Rose Blush
+  Color(0xFFFFFCEA), // 5: Warm Cream
 ];
 
 class NoteCard extends StatelessWidget {
@@ -34,8 +35,8 @@ class NoteCard extends StatelessWidget {
             ? kNoteCardColors[styleIndex]
             : kNoteCardColors[0];
 
-    const textColor = Color(0xFF1C1C18); // Charcoal for high readability
-    final mutedTextColor = textColor.withValues(alpha: 0.6);
+    const textColor = Color(0xFF0F0E23);
+    final mutedTextColor = textColor.withValues(alpha: 0.5);
 
     return Container(
       width: cardW,
@@ -45,14 +46,14 @@ class NoteCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: cardColor.withValues(alpha: 0.4),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
+            color: const Color(0xFF6C5CE7).withValues(alpha: 0.15),
+            blurRadius: 32,
+            offset: const Offset(0, 16),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 10,
-            offset: const Offset(0, 5),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -67,22 +68,27 @@ class NoteCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 4,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: textColor.withValues(alpha: 0.08),
+                    color: CategoryUtils.getColor(note.category)
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.folder_open_rounded, color: mutedTextColor, size: 14),
-                      const SizedBox(width: 6),
+                      Icon(
+                        CategoryUtils.getIcon(note.category),
+                        color: CategoryUtils.getColor(note.category),
+                        size: 13,
+                      ),
+                      const SizedBox(width: 5),
                       Text(
                         note.category,
                         style: AppTypography.labelMd.copyWith(
-                          color: textColor,
-                          fontWeight: FontWeight.bold,
+                          color: CategoryUtils.getColor(note.category),
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -94,7 +100,11 @@ class NoteCard extends StatelessWidget {
                     color: textColor.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.sticky_note_2_outlined, color: mutedTextColor, size: 18),
+                  child: Icon(
+                    Icons.sticky_note_2_outlined,
+                    color: mutedTextColor,
+                    size: 18,
+                  ),
                 ),
               ],
             ),
@@ -118,7 +128,7 @@ class NoteCard extends StatelessWidget {
               child: Text(
                 note.note.capitalizeFirst(),
                 style: AppTypography.bodyLg.copyWith(
-                  color: textColor.withValues(alpha: 0.8),
+                  color: textColor.withValues(alpha: 0.75),
                   height: 1.55,
                 ),
                 maxLines: 6,
@@ -144,19 +154,22 @@ class NoteCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    border: Border.all(color: textColor.withValues(alpha: 0.15)),
-                    color: Colors.white.withValues(alpha: 0.25),
+                    color: const Color(0xFF6C5CE7).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.swipe_left_alt_rounded, size: 14, color: textColor),
+                      Icon(
+                        Icons.swipe_left_alt_rounded,
+                        size: 14,
+                        color: const Color(0xFF6C5CE7),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'swipe',
                         style: AppTypography.labelMd.copyWith(
-                          color: textColor,
+                          color: const Color(0xFF6C5CE7),
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.5,
                         ),

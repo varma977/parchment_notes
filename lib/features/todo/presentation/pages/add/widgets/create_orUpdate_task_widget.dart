@@ -5,6 +5,7 @@ import 'package:taskee/app/extension/size_extension.dart';
 import 'package:taskee/app/extension/widget_padding_extension.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
+import 'package:taskee/app/helper/category_utils.dart';
 import 'package:taskee/features/todo/presentation/cubit/taskform_cubit.dart';
 import 'package:taskee/features/todo/presentation/pages/add/widgets/time_date_picker_widget.dart';
 import 'package:taskee/features/widget/app_button.dart';
@@ -70,7 +71,20 @@ class CreateOrUpdateTaskWidgetState extends State<CreateOrUpdateTaskWidget> {
           children: _categories.map((category) {
             final isSelected = _selectedCategory == category;
             return ChoiceChip(
-              label: Text(category),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CategoryUtils.getIcon(category),
+                    size: 13,
+                    color: isSelected
+                        ? (isDark ? Colors.black : Colors.white)
+                        : AppColors.getTextColor(context).withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(category),
+                ],
+              ),
               selected: isSelected,
               onSelected: (selected) {
                 if (selected) {
@@ -81,16 +95,14 @@ class CreateOrUpdateTaskWidgetState extends State<CreateOrUpdateTaskWidget> {
               },
               showCheckmark: false,
               labelStyle: AppTypography.labelMd.copyWith(
-                color:
-                    isSelected
-                        ? (isDark ? Colors.black : Colors.white)
-                        : AppColors.getTextColor(context),
+                color: isSelected
+                    ? (isDark ? Colors.black : Colors.white)
+                    : AppColors.getTextColor(context),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
               selectedColor:
-                  isDark ? const Color(0xFFD4E157) : const Color(0xFF6A7712),
-              backgroundColor:
-                  isDark ? const Color(0xFF2E2E2A) : const Color(0xFFE4E2D0),
+                  isDark ? AppColors.accent : AppColors.accentLight,
+              backgroundColor: AppColors.getSurfaceVariant(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),

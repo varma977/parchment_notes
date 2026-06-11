@@ -5,10 +5,11 @@ import 'package:taskee/app/extension/context_extension.dart';
 import 'package:taskee/app/extension/widget_padding_extension.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
+import 'package:taskee/app/helper/category_utils.dart';
+import 'package:taskee/features/shared/cubit/permission_cubit.dart';
 import 'package:taskee/features/shared/cubit/tab_cubit.dart';
-
-import 'package:taskee/features/todo/data/datasource/notification_service.dart';
 import 'package:taskee/features/todo/presentation/pages/add/create_taskOrNote_screen.dart';
+import 'package:taskee/main.dart' show pendingShortcutAction;
 import 'package:taskee/features/note/presentation/pages/addNote/widget/note_widget.dart';
 import 'package:taskee/features/todo/presentation/pages/home/widget/task_widget.dart';
 import 'package:taskee/features/todo/presentation/pages/home/widget/user_info_widget.dart';
@@ -25,8 +26,8 @@ class HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   String _selectedCategory = 'All';
-  bool _notificationsAllowed = true;
-  bool _exactAlarmsAllowed = true;
+  String _searchQuery = '';
+  bool _searchVisible = false;
 
   final List<String> _categories = [
     'All',
@@ -41,7 +42,9 @@ class HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _checkPermissions();
+    context.read<PermissionCubit>().checkPermissions();
+    pendingShortcutAction.addListener(_handleShortcut);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handleShortcut());
     final currentTab = context.read<TabCubit>().state;
 
     _tabController = TabController(
@@ -59,8 +62,22 @@ class HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    pendingShortcutAction.removeListener(_handleShortcut);
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _handleShortcut() {
+    final action = pendingShortcutAction.value;
+    if (action == null || !mounted) return;
+    pendingShortcutAction.value = null;
+    if (action == 'create_task') {
+      context.read<TabCubit>().changeTab(0);
+      context.gotTo(const CreateTaskOrNoteScreen());
+    } else if (action == 'create_note') {
+      context.read<TabCubit>().changeTab(1);
+      context.gotTo(const CreateTaskOrNoteScreen());
+    }
   }
 
   Widget _buildCategoryFilterBar() {
@@ -75,29 +92,36 @@ class HomeScreenState extends State<HomeScreen>
           final category = _categories[index];
           final isSelected = _selectedCategory == category;
           return Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 5),
             child: ChoiceChip(
-              label: Text(category),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CategoryUtils.getIcon(category),
+                    size: 13,
+                    color: isSelected
+                        ? (isDark ? AppColors.background : Colors.white)
+                        : AppColors.getTextColor(context)
+                            .withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(category),
+                ],
+              ),
               selected: isSelected,
               onSelected: (selected) {
-                if (selected) {
-                  setState(() {
-                    _selectedCategory = category;
-                  });
-                }
+                if (selected) setState(() => _selectedCategory = category);
               },
               showCheckmark: false,
               labelStyle: AppTypography.labelMd.copyWith(
-                color:
-                    isSelected
-                        ? (isDark ? Colors.black : Colors.white)
-                        : AppColors.getTextColor(context),
+                color: isSelected
+                    ? (isDark ? AppColors.background : Colors.white)
+                    : AppColors.getTextColor(context),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
-              selectedColor:
-                  isDark ? const Color(0xFFD4E157) : const Color(0xFF6A7712),
-              backgroundColor:
-                  isDark ? const Color(0xFF2E2E2A) : const Color(0xFFE4E2D0),
+              selectedColor: isDark ? AppColors.accent : AppColors.accentLight,
+              backgroundColor: AppColors.getSurfaceVariant(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
@@ -109,19 +133,51 @@ class HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _buildTabAndSearchRow() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      children: [
+        Expanded(child: _buildTabBar(_tabController)),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: () => setState(() {
+            _searchVisible = !_searchVisible;
+            if (!_searchVisible) _searchQuery = '';
+          }),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _searchVisible
+                  ? (isDark ? AppColors.accent : AppColors.accentLight)
+                  : AppColors.getSurfaceVariant(context),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              _searchVisible ? Icons.close_rounded : Icons.search_rounded,
+              size: 18,
+              color: _searchVisible
+                  ? (isDark ? AppColors.background : Colors.white)
+                  : AppColors.getTextColor(context),
+            ),
+          ),
+        ),
+      ],
+    ).paddingSymmetric(horizontal: 20);
+  }
+
   Widget _buildTabBar(TabController controller) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2E2E2A) : const Color(0xFFE4E2D0),
+        color: AppColors.getSurfaceVariant(context),
         borderRadius: BorderRadius.circular(30),
       ),
       child: IntrinsicWidth(
         child: TabBar(
           controller: controller,
           indicator: BoxDecoration(
-            color: isDark ? const Color(0xFF4A4A38) : const Color(0xFFDCE2AA),
+            color: isDark ? AppColors.accentMuted : AppColors.accentMutedLight,
             borderRadius: BorderRadius.circular(30),
           ),
           indicatorSize: TabBarIndicatorSize.tab,
@@ -142,31 +198,73 @@ class HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _buildSearchBar() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: TextField(
+        autofocus: true,
+        onChanged: (v) => setState(() => _searchQuery = v),
+        style: TextStyle(
+          color: AppColors.getTextColor(context),
+          fontSize: 15,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search tasks and notes...',
+          hintStyle: AppTypography.bodyMd.copyWith(
+            color: isDark ? Colors.white38 : Colors.black38,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: isDark ? AppColors.textMuted : AppColors.textMutedLight,
+            size: 20,
+          ),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: isDark
+                        ? AppColors.textSecondary
+                        : AppColors.textSecondaryLight,
+                  ),
+                  onPressed: () => setState(() => _searchQuery = ''),
+                )
+              : null,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
+          filled: true,
+          fillColor: AppColors.getSurfaceVariant(context),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: (isDark ? AppColors.accent : AppColors.accentLight)
+                  .withValues(alpha: 0.5),
+              width: 1.5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _checkPermissions();
+      context.read<PermissionCubit>().checkPermissions();
     }
   }
 
-  Future<void> _checkPermissions() async {
-    final hasNotif = await NotificationService().hasNotificationPermission();
-    final hasExact = await NotificationService().hasExactAlarmPermission();
-    if (mounted) {
-      setState(() {
-        _notificationsAllowed = hasNotif;
-        _exactAlarmsAllowed = hasExact;
-      });
-    }
-  }
+  Widget _buildPermissionBanner(PermissionState permissions) {
+    if (permissions.allGranted) return const SizedBox.shrink();
 
-  Widget _buildPermissionBanner() {
-    if (_notificationsAllowed && _exactAlarmsAllowed) {
-      return const SizedBox.shrink();
-    }
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final String message = !_notificationsAllowed
+    final String message = !permissions.notificationsAllowed
         ? 'Notifications are disabled. Tap to enable task reminders.'
         : 'Alarms & Reminders permission is required for exact alerts. Tap to allow.';
 
@@ -174,42 +272,37 @@ class HomeScreenState extends State<HomeScreen>
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF3E2723) : const Color(0xFFFFEBEE),
+        color: AppColors.error.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark ? const Color(0xFFD84315) : const Color(0xFFEF9A9A),
-          width: 1,
-        ),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
       ),
       child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () async {
-          if (!_notificationsAllowed) {
-            await NotificationService().requestNotificationPermission();
-          } else if (!_exactAlarmsAllowed) {
-            await NotificationService().requestExactAlarmPermission();
+          if (!permissions.notificationsAllowed) {
+            await context
+                .read<PermissionCubit>()
+                .requestNotificationPermission();
+          } else if (!permissions.exactAlarmsAllowed) {
+            await context
+                .read<PermissionCubit>()
+                .requestExactAlarmPermission();
           }
-          _checkPermissions();
         },
         child: Row(
           children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              color: isDark ? const Color(0xFFFF8A65) : const Color(0xFFD32F2F),
-            ),
+            Icon(Icons.warning_amber_rounded, color: AppColors.error),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 message,
                 style: AppTypography.labelMd.copyWith(
-                  color: isDark ? const Color(0xFFFFCCBC) : const Color(0xFFC62828),
+                  color: AppColors.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: isDark ? const Color(0xFFFF8A65) : const Color(0xFFD32F2F),
-            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.error),
           ],
         ),
       ),
@@ -226,34 +319,40 @@ class HomeScreenState extends State<HomeScreen>
         }
       },
       child: Scaffold(
-        floatingActionButton: IgnorePointer(
-          ignoring: false,
-          child: FloatingActionButton(
-            onPressed: () => context.gotTo(const CreateTaskOrNoteScreen()),
-            backgroundColor:
-                isDark ? const Color(0xFFD4E157) : const Color(0xFF6A7712),
-            foregroundColor: isDark ? Colors.black : Colors.white,
-            child: const Icon(Icons.add),
-          ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => context.gotTo(const CreateTaskOrNoteScreen()),
+          backgroundColor: isDark ? AppColors.accent : AppColors.accentLight,
+          foregroundColor: isDark ? AppColors.background : Colors.white,
+          child: const Icon(Icons.add),
         ),
         body: AppGradient(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const UserInfoWidget(),
-              _buildPermissionBanner(),
+              BlocBuilder<PermissionCubit, PermissionState>(
+                builder: (context, permissions) =>
+                    _buildPermissionBanner(permissions),
+              ),
               const SizedBox(height: 8),
               _buildCategoryFilterBar(),
               const SizedBox(height: 12),
-              _buildTabBar(_tabController).paddingSymmetric(horizontal: 20),
-              const SizedBox(height: 12),
+              _buildTabAndSearchRow(),
+              if (_searchVisible) _buildSearchBar(),
+              const SizedBox(height: 8),
               Expanded(
                 child: TabBarView(
                   controller: _tabController,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    TaskWidget(selectedCategory: _selectedCategory),
-                    NoteWidget(selectedCategory: _selectedCategory),
+                    TaskWidget(
+                      selectedCategory: _selectedCategory,
+                      searchQuery: _searchQuery,
+                    ),
+                    NoteWidget(
+                      selectedCategory: _selectedCategory,
+                      searchQuery: _searchQuery,
+                    ),
                   ],
                 ),
               ),

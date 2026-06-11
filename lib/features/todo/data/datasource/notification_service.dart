@@ -116,7 +116,8 @@ class NotificationService {
       final androidImplementation = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       if (androidImplementation != null) {
-        final allowed = await androidImplementation.canScheduleExactAlarms();
+        final allowed =
+            await androidImplementation.canScheduleExactNotifications();
         return allowed ?? false;
       }
     } catch (_) {}

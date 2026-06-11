@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:taskee/app/extension/size_extension.dart';
 import 'package:taskee/app/extension/widget_padding_extension.dart';
+import 'package:taskee/app/helper/category_utils.dart';
 import 'package:taskee/app/helper/title_field_validator.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
@@ -28,6 +29,8 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
 
   String _selectedCategory = 'Personal';
   int _selectedStyleIndex = 0;
+  int _wordCount = 0;
+  int _charCount = 0;
 
   final List<String> _categories = [
     'Work',
@@ -44,6 +47,18 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
     _noteController = TextEditingController(text: widget.note?.note ?? '');
     _selectedCategory = widget.note?.category ?? 'Personal';
     _selectedStyleIndex = widget.note?.styleIndex ?? 0;
+    _updateCounts(_noteController.text);
+    _noteController.addListener(() => _updateCounts(_noteController.text));
+  }
+
+  void _updateCounts(String text) {
+    final words = text.trim().isEmpty
+        ? 0
+        : text.trim().split(RegExp(r'\s+')).length;
+    setState(() {
+      _wordCount = words;
+      _charCount = text.length;
+    });
   }
 
   @override
@@ -72,27 +87,34 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
           children: _categories.map((category) {
             final isSelected = _selectedCategory == category;
             return ChoiceChip(
-              label: Text(category),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CategoryUtils.getIcon(category),
+                    size: 13,
+                    color: isSelected
+                        ? (isDark ? AppColors.background : Colors.white)
+                        : AppColors.getTextColor(context)
+                            .withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(category),
+                ],
+              ),
               selected: isSelected,
               onSelected: (selected) {
-                if (selected) {
-                  setState(() {
-                    _selectedCategory = category;
-                  });
-                }
+                if (selected) setState(() => _selectedCategory = category);
               },
               showCheckmark: false,
               labelStyle: AppTypography.labelMd.copyWith(
-                color:
-                    isSelected
-                        ? (isDark ? Colors.black : Colors.white)
-                        : AppColors.getTextColor(context),
+                color: isSelected
+                    ? (isDark ? AppColors.background : Colors.white)
+                    : AppColors.getTextColor(context),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
-              selectedColor:
-                  isDark ? const Color(0xFFD4E157) : const Color(0xFF6A7712),
-              backgroundColor:
-                  isDark ? const Color(0xFF2E2E2A) : const Color(0xFFE4E2D0),
+              selectedColor: isDark ? AppColors.accent : AppColors.accentLight,
+              backgroundColor: AppColors.getSurfaceVariant(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
@@ -105,6 +127,7 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
   }
 
   Widget _buildStyleSelector() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -125,11 +148,7 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
               final color = kNoteCardColors[index];
               final isSelected = _selectedStyleIndex == index;
               return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _selectedStyleIndex = index;
-                  });
-                },
+                onTap: () => setState(() => _selectedStyleIndex = index),
                 child: Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: Container(
@@ -138,29 +157,27 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
                     decoration: BoxDecoration(
                       color: color,
                       shape: BoxShape.circle,
-                      border:
-                          isSelected
-                              ? Border.all(
-                                color:
-                                    Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? const Color(0xFFD4E157)
-                                        : const Color(0xFF6A7712),
-                                width: 3.5,
-                              )
-                              : Border.all(
-                                color: Colors.black.withValues(alpha: 0.1),
-                                width: 1,
-                              ),
-                    ),
-                    child:
-                        isSelected
-                            ? const Icon(
-                              Icons.check,
-                              color: Color(0xFF1C1C18),
-                              size: 20,
+                      border: isSelected
+                          ? Border.all(
+                              color: isDark
+                                  ? AppColors.accent
+                                  : AppColors.accentLight,
+                              width: 3.5,
                             )
-                            : null,
+                          : Border.all(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              width: 1,
+                            ),
+                    ),
+                    child: isSelected
+                        ? Icon(
+                            Icons.check,
+                            color: isDark
+                                ? AppColors.background
+                                : AppColors.textPrimaryLight,
+                            size: 20,
+                          )
+                        : null,
                   ),
                 ),
               );
@@ -173,6 +190,7 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUpdating = widget.note != null;
     return SingleChildScrollView(
       child: Column(
@@ -199,12 +217,9 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
                   validator: todoFieldValidator,
                   style: TextStyle(color: AppColors.getTextColor(context)),
                   decoration: InputDecoration(
-                    hintText: 'Enter Note title ...',
+                    hintText: 'Enter note title ...',
                     hintStyle: AppTypography.bodyMd.copyWith(
-                      color:
-                          Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white38
-                              : Colors.black38,
+                      color: isDark ? Colors.white38 : Colors.black38,
                     ),
                   ),
                 ),
@@ -220,18 +235,32 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
                 TextFormField(
                   key: const Key('addTodo_title_textFormField'),
                   controller: _noteController,
-                  maxLines: 5,
+                  maxLines: 6,
                   validator: noteFieldValidator,
                   style: TextStyle(color: AppColors.getTextColor(context)),
                   decoration: InputDecoration(
                     hintText: 'Type note details here ...',
                     hintStyle: AppTypography.bodyMd.copyWith(
-                      color:
-                          Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white38
-                              : Colors.black38,
+                      color: isDark ? Colors.white38 : Colors.black38,
                     ),
                   ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _CountBadge(
+                      icon: Icons.text_fields_rounded,
+                      label: '$_wordCount word${_wordCount == 1 ? '' : 's'}',
+                      isDark: isDark,
+                    ),
+                    const SizedBox(width: 8),
+                    _CountBadge(
+                      icon: Icons.abc_rounded,
+                      label: '$_charCount char${_charCount == 1 ? '' : 's'}',
+                      isDark: isDark,
+                    ),
+                  ],
                 ),
                 30.kH,
                 _buildCategorySelector(),
@@ -282,5 +311,46 @@ class _CreateOrUpdateNoteWidgetState extends State<CreateOrUpdateNoteWidget> {
       category: _selectedCategory,
     );
     context.read<NoteBloc>().add(NoteItemUpdatedEvent(note));
+  }
+}
+
+class _CountBadge extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isDark;
+
+  const _CountBadge({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surfaceVariant : AppColors.surfaceVariantLight,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 12,
+            color: isDark ? AppColors.textMuted : AppColors.textMutedLight,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: AppTypography.bodySm.copyWith(
+              color: isDark ? AppColors.textMuted : AppColors.textMutedLight,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

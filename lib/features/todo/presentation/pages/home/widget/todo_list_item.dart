@@ -1,11 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:taskee/app/extension/capital_firstletter_extension.dart';
-import 'package:taskee/app/extension/context_extension.dart';
 import 'package:taskee/app/extension/size_extension.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
 import 'package:taskee/features/todo/domain/entities/todo.dart';
+
+import '../../../../../../app/helper/category_utils.dart';
 
 class TodoListItem extends StatelessWidget {
   final Todo todo;
@@ -21,9 +22,14 @@ class TodoListItem extends StatelessWidget {
     super.key,
   });
 
+  bool get _isOverdue =>
+      !todo.isCompleted && todo.dueAt.isBefore(DateTime.now());
+
   @override
   Widget build(BuildContext context) {
     final dueLabel = _dueLabel(context, todo.dueAt);
+    final categoryColor = CategoryUtils.getColor(todo.category);
+    final isOverdue = _isOverdue;
 
     return Dismissible(
       key: Key('deleted_todo_${todo.id}'),
@@ -45,10 +51,17 @@ class TodoListItem extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.getGreyCard(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.getBorderColor(context)),
+            border: Border.all(
+              color: isOverdue
+                  ? AppColors.error.withValues(alpha: 0.45)
+                  : AppColors.getBorderColor(context),
+              width: isOverdue ? 1.5 : 1,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
+                color: isOverdue
+                    ? AppColors.error.withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.03),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -105,16 +118,26 @@ class TodoListItem extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: _getCategoryColor(todo.category)
-                                  .withValues(alpha: 0.15),
+                              color: categoryColor.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text(
-                              todo.category,
-                              style: AppTypography.caption.copyWith(
-                                color: _getCategoryColor(todo.category),
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CategoryUtils.getIcon(todo.category),
+                                  size: 10,
+                                  color: categoryColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  todo.category,
+                                  style: AppTypography.caption.copyWith(
+                                    color: categoryColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           if (dueLabel.isNotEmpty) ...[
@@ -131,8 +154,13 @@ class TodoListItem extends StatelessWidget {
                                             .withValues(alpha: .3),
                                       )
                                     : AppTypography.bodySm.copyWith(
-                                        color: AppColors.getTextColor(context)
-                                            .withValues(alpha: .5),
+                                        color: isOverdue
+                                            ? AppColors.error
+                                            : AppColors.getTextColor(context)
+                                                .withValues(alpha: .5),
+                                        fontWeight: isOverdue
+                                            ? FontWeight.w600
+                                            : FontWeight.normal,
                                       ),
                               ),
                             ),
@@ -152,7 +180,7 @@ class TodoListItem extends StatelessWidget {
                     topRight: Radius.circular(100),
                     bottomRight: Radius.circular(100),
                   ),
-                  color: _getCategoryColor(todo.category),
+                  color: isOverdue ? AppColors.error : categoryColor,
                 ),
               ),
             ],
@@ -164,26 +192,23 @@ class TodoListItem extends StatelessWidget {
 
   String _dueLabel(BuildContext context, DateTime dueAt) {
     final localizations = MaterialLocalizations.of(context);
-    final date = localizations.formatShortDate(dueAt);
-    final time = localizations.formatTimeOfDay(
+    final timeStr = localizations.formatTimeOfDay(
       TimeOfDay.fromDateTime(dueAt),
       alwaysUse24HourFormat: MediaQuery.of(context).alwaysUse24HourFormat,
     );
-    return '$date $time';
-  }
 
-  Color _getCategoryColor(String category) {
-    switch (category.toLowerCase()) {
-      case 'work':
-        return const Color(0xFF42A5F5); // clean blue
-      case 'personal':
-        return const Color(0xFFFFB74D); // soft orange
-      case 'shopping':
-        return const Color(0xFFF06292); // soft pink
-      case 'ideas':
-        return const Color(0xFFBA68C8); // soft purple
-      default:
-        return const Color(0xFF81C784); // soft green
+    if (!todo.isCompleted) {
+      final now = DateTime.now();
+      if (dueAt.isBefore(now)) return 'Overdue · $timeStr';
+
+      final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = today.add(const Duration(days: 1));
+      final dueDay = DateTime(dueAt.year, dueAt.month, dueAt.day);
+
+      if (dueDay == today) return 'Today · $timeStr';
+      if (dueDay == tomorrow) return 'Tomorrow · $timeStr';
     }
+
+    return '${localizations.formatShortDate(dueAt)} · $timeStr';
   }
 }

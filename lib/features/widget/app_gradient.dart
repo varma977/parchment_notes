@@ -17,18 +17,18 @@ class AppGradient extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: isDark
               ? const [
-                  Color(0xFF252320), // top-left: warm greying-brown
-                  Color(0xFF070504), // top-right: near black
-                  Color(0xFF160D0A), // bottom-left: dark brown
-                  Color(0xFF48251A), // bottom-right: reddish warm
+                  Color(0xFF0D0C1A), // deep violet-black
+                  Color(0xFF060516), // near-black indigo
+                  Color(0xFF120A28), // rich amethyst dark
+                  Color(0xFF1C0F3C), // deep purple accent
                 ]
               : const [
-                  Color(0xFFFAF9F5), // top-left: warm cream
-                  Color(0xFFF4F3ED), // top-right: soft beige
-                  Color(0xFFECEAE2), // bottom-left: vintage parchment
-                  Color(0xFFE2DFD3), // bottom-right: rich sand
+                  Color(0xFFFAFBFF), // near white, cool
+                  Color(0xFFF5F4FF), // light lavender
+                  Color(0xFFEEECFF), // soft violet tint
+                  Color(0xFFE6E2FF), // lavender wash
                 ],
-          stops: const [0.0, 0.35, 0.5, 1.0],
+          stops: const [0.0, 0.35, 0.6, 1.0],
         ),
       ),
       child: SafeArea(bottom: false, child: child),

@@ -39,7 +39,7 @@ class AppButton extends StatelessWidget {
         width: width ?? MediaQuery.sizeOf(context).width,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.accent,
+          color: AppColors.getAccent(context),
           borderRadius: 12.radius,
           border: Border.all(color: borderColor ?? Colors.transparent),
         ),
@@ -48,7 +48,10 @@ class AppButton extends StatelessWidget {
             Text(
               text,
               style: AppTypography.h3.copyWith(
-                color: AppColors.kBlack,
+                color: textColor ??
+                    (Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.background
+                        : Colors.white),
                 fontSize: fontSize ?? 16,
               ),
             ),
