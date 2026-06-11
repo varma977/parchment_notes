@@ -6,6 +6,7 @@ import 'package:taskee/app/helper/app_utils.dart';
 import 'package:taskee/app/theme/app_assets.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
+import 'package:taskee/features/focus/presentation/pages/focus_screen.dart';
 import 'package:taskee/features/todo/domain/entities/todo.dart';
 import 'package:taskee/features/todo/presentation/bloc/todo_bloc.dart';
 import 'package:taskee/features/todo/presentation/bloc/todo_event.dart';
@@ -106,6 +107,9 @@ class TaskWidget extends StatelessWidget {
                     context
                         .read<TodoBloc>()
                         .add(TodoItemToggleCompletedEvent(todo));
+                  },
+                  onStartFocus: () {
+                    context.gotTo(FocusScreen(taskTitle: todo.title));
                   },
                 ),
               ),

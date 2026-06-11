@@ -13,12 +13,14 @@ class TodoListItem extends StatelessWidget {
   final VoidCallback onClickItem;
   final VoidCallback onClickDelete;
   final VoidCallback onToggleComplete;
+  final VoidCallback? onStartFocus;
 
   const TodoListItem({
     required this.todo,
     required this.onClickItem,
     required this.onClickDelete,
     required this.onToggleComplete,
+    this.onStartFocus,
     super.key,
   });
 
@@ -171,6 +173,16 @@ class TodoListItem extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!todo.isCompleted && onStartFocus != null)
+                IconButton(
+                  onPressed: onStartFocus,
+                  tooltip: 'Focus on this task',
+                  icon: Icon(
+                    Icons.play_circle_outline_rounded,
+                    size: 24,
+                    color: AppColors.getAccent(context),
+                  ),
+                ),
               Container(
                 margin: const EdgeInsets.symmetric(vertical: 2),
                 height: 48,

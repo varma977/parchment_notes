@@ -10,6 +10,8 @@ import 'package:taskee/features/note/domain/usecase/delete_note.dart';
 import 'package:taskee/features/note/domain/usecase/get_all_notes.dart';
 import 'package:taskee/features/note/domain/usecase/update_note.dart';
 import 'package:taskee/features/note/presentation/bloc/note_bloc.dart';
+import 'package:taskee/features/focus/data/focus_stats_service.dart';
+import 'package:taskee/features/focus/presentation/cubit/focus_cubit.dart';
 import 'package:taskee/features/todo/data/datasource/hive_todo_local_datasource.dart';
 import 'package:taskee/features/todo/data/datasource/notification_service.dart';
 import 'package:taskee/features/todo/data/datasource/todo_local_datasource.dart';
@@ -40,6 +42,10 @@ Future<void> configureDependencies({
   getIt.registerLazySingleton<CancelTaskNotification>(
     () => CancelTaskNotification(getIt()),
   );
+  // ── Focus ─────────────────────────────────────────────
+  getIt.registerLazySingleton<FocusStatsService>(() => FocusStatsService());
+  getIt.registerFactory<FocusCubit>(() => FocusCubit(getIt()));
+
   // ── Todo ──────────────────────────────────────────────
   getIt.registerLazySingleton<TodoLocalDataSource>(
     () => hiveTodoLocalDataSource,

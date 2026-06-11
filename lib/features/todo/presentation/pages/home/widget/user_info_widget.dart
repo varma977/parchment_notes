@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taskee/app/extension/context_extension.dart';
 import 'package:taskee/app/extension/size_extension.dart';
+import 'package:taskee/features/focus/presentation/pages/focus_screen.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
 import 'package:taskee/features/shared/cubit/theme_cubit.dart';
@@ -130,6 +132,15 @@ class _UserInfoWidgetState extends State<UserInfoWidget> {
               ),
               Row(
                 children: [
+                  IconButton(
+                    onPressed: () => context.gotTo(const FocusScreen()),
+                    icon: Icon(Icons.timer_rounded, color: accent, size: 22),
+                    style: IconButton.styleFrom(
+                      backgroundColor: surfaceVar,
+                      padding: const EdgeInsets.all(10),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   IconButton(
                     onPressed: () => showAppSettingsSheet(context),
                     icon: Icon(Icons.tune_rounded, color: accent, size: 22),
