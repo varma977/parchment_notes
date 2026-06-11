@@ -4,7 +4,7 @@ description: "A task management app built with Flutter, Hive, and Bloc for effic
 
 publish_to: "none"
 
-version: 1.0.1+3
+version: 1.0.1+5
 
 environment:
   sdk: ^3.10.7
