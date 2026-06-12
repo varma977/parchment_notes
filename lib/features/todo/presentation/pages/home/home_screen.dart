@@ -6,6 +6,9 @@ import 'package:taskee/app/extension/context_extension.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
 import 'package:taskee/app/helper/category_utils.dart';
+import 'package:taskee/di/dependency_injection.dart';
+import 'package:taskee/features/focus/data/focus_session_store.dart';
+import 'package:taskee/features/focus/presentation/pages/focus_screen.dart';
 import 'package:taskee/features/focus/presentation/pages/focus_setup_screen.dart';
 import 'package:taskee/features/shared/cubit/permission_cubit.dart';
 import 'package:taskee/features/shared/cubit/tab_cubit.dart';
@@ -48,7 +51,10 @@ class HomeScreenState extends State<HomeScreen>
     WidgetsBinding.instance.addObserver(this);
     context.read<PermissionCubit>().checkPermissions();
     pendingShortcutAction.addListener(_handleShortcut);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _handleShortcut());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleShortcut();
+      _resumeActiveFocusSession();
+    });
     final currentTab = context.read<TabCubit>().state;
 
     _tabController = TabController(
@@ -82,6 +88,17 @@ class HomeScreenState extends State<HomeScreen>
       context.read<TabCubit>().changeTab(1);
       context.gotTo(const CreateTaskOrNoteScreen());
     }
+  }
+
+  /// A focus session keeps counting by wall clock across app restarts —
+  /// reopen the timer so the user lands back in it.
+  Future<void> _resumeActiveFocusSession() async {
+    final session = await getIt<FocusSessionStore>().load();
+    if (session == null || !session.isStillRunning || !mounted) return;
+    context.gotTo(FocusScreen(
+      taskTitle: session.taskTitle,
+      initialMinutes: session.focusMinutes,
+    ));
   }
 
   void _toggleSearch() {

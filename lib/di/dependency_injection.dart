@@ -11,6 +11,7 @@ import 'package:taskee/features/note/domain/usecase/get_all_notes.dart';
 import 'package:taskee/features/note/domain/usecase/update_note.dart';
 import 'package:taskee/features/note/presentation/bloc/note_bloc.dart';
 import 'package:taskee/features/focus/data/app_icon_service.dart';
+import 'package:taskee/features/focus/data/focus_session_store.dart';
 import 'package:taskee/features/focus/data/focus_sound_service.dart';
 import 'package:taskee/features/focus/data/focus_stats_service.dart';
 import 'package:taskee/features/todo/data/datasource/hive_todo_local_datasource.dart';
@@ -47,6 +48,7 @@ Future<void> configureDependencies({
   getIt.registerLazySingleton<FocusStatsService>(() => FocusStatsService());
   getIt.registerLazySingleton<FocusSoundService>(() => FocusSoundService());
   getIt.registerLazySingleton<AppIconService>(() => AppIconService());
+  getIt.registerLazySingleton<FocusSessionStore>(() => FocusSessionStore());
 
   // ── Todo ──────────────────────────────────────────────
   getIt.registerLazySingleton<TodoLocalDataSource>(

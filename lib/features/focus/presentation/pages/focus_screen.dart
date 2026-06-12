@@ -28,7 +28,9 @@ class FocusScreen extends StatelessWidget {
         getIt(),
         getIt(),
         getIt(),
+        getIt(),
         initialMinutes: initialMinutes,
+        taskTitle: taskTitle,
       ),
       child: _FocusView(taskTitle: taskTitle),
     );

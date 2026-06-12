@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:taskee/features/focus/data/app_icon_service.dart';
+import 'package:taskee/features/focus/data/focus_session_store.dart';
 import 'package:taskee/features/focus/data/focus_sound_service.dart';
 import 'package:taskee/features/focus/data/focus_stats_service.dart';
 
@@ -81,8 +82,10 @@ class FocusCubit extends Cubit<FocusState> {
   FocusCubit(
     this._statsService,
     this._soundService,
-    this._iconService, {
+    this._iconService,
+    this._sessionStore, {
     int initialMinutes = defaultFocusMinutes,
+    this.taskTitle,
   }) : super(FocusState(
           phase: FocusPhase.focus,
           status: FocusStatus.idle,
@@ -94,12 +97,14 @@ class FocusCubit extends Cubit<FocusState> {
           streak: 0,
           tickMuted: true,
         )) {
-    _loadStats();
+    _init();
   }
 
   final FocusStatsService _statsService;
   final FocusSoundService _soundService;
   final AppIconService _iconService;
+  final FocusSessionStore _sessionStore;
+  final String? taskTitle;
   Timer? _timer;
 
   static const int defaultFocusMinutes = 25;
@@ -109,12 +114,55 @@ class FocusCubit extends Cubit<FocusState> {
   static const List<int> durationOptions = [5, 10, 15, 20, 25, 30, 45];
   static const int weeklyChallengeGoal = 35;
 
-  Future<void> _loadStats() async {
+  Future<void> _init() async {
     final stats = await _statsService.getTodayStats();
     emit(state.copyWith(
       minutesToday: stats.minutesToday,
       streak: stats.streak,
     ));
+    await _restoreSession();
+  }
+
+  /// Resume a wall-clock session that survived an app restart (e.g. the
+  /// task restart Android forces when the launcher icon alias changes).
+  Future<void> _restoreSession() async {
+    final session = await _sessionStore.load();
+    if (session == null) return;
+
+    final phase = FocusPhase.values.firstWhere(
+      (p) => p.name == session.phase,
+      orElse: () => FocusPhase.focus,
+    );
+
+    if (session.isStillRunning) {
+      emit(state.copyWith(
+        phase: phase,
+        status: FocusStatus.running,
+        remainingSeconds: session.remainingSeconds,
+        totalSeconds: session.totalSeconds,
+        focusMinutes: session.focusMinutes,
+        completedSessions: session.completedSessions,
+      ));
+      _startTimer();
+      _soundService.startTicking();
+      _iconService.requestTimerIcon(session.remainingSeconds);
+      return;
+    }
+
+    // The phase ended while the app was gone.
+    await _sessionStore.clear();
+    _iconService.requestUserIcon();
+    if (phase == FocusPhase.focus) {
+      final stats = await _statsService.recordSession(session.focusMinutes);
+      emit(state.copyWith(
+        minutesToday: stats.minutesToday,
+        streak: stats.streak,
+        completedSessions: session.completedSessions + 1,
+        focusMinutes: session.focusMinutes,
+        remainingSeconds: session.focusMinutes * 60,
+        totalSeconds: session.focusMinutes * 60,
+      ));
+    }
   }
 
   void selectDuration(int minutes) {
@@ -133,21 +181,25 @@ class FocusCubit extends Cubit<FocusState> {
     _startTimer();
     _soundService.startTicking();
     if (state.phase == FocusPhase.focus) {
-      _iconService.showTimerIcon(state.remainingSeconds);
+      _iconService.requestTimerIcon(state.remainingSeconds);
     }
+    _persistSession(state.remainingSeconds);
     emit(state.copyWith(status: FocusStatus.running));
   }
 
   void pause() {
     _timer?.cancel();
     _soundService.stopTicking();
+    _sessionStore.clear();
+    _iconService.requestUserIcon();
     emit(state.copyWith(status: FocusStatus.paused));
   }
 
   void reset() {
     _timer?.cancel();
     _soundService.stopTicking();
-    _iconService.clearTimerIcon();
+    _sessionStore.clear();
+    _iconService.requestUserIcon();
     emit(state.copyWith(
       status: FocusStatus.idle,
       remainingSeconds: state.totalSeconds,
@@ -162,6 +214,18 @@ class FocusCubit extends Cubit<FocusState> {
     emit(state.copyWith(tickMuted: muted));
   }
 
+  void _persistSession(int remainingSeconds) {
+    _sessionStore.save(ActiveFocusSession(
+      endsAtMillis: DateTime.now().millisecondsSinceEpoch +
+          remainingSeconds * 1000,
+      totalSeconds: state.totalSeconds,
+      focusMinutes: state.focusMinutes,
+      phase: state.phase.name,
+      completedSessions: state.completedSessions,
+      taskTitle: taskTitle,
+    ));
+  }
+
   void _startTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
@@ -174,7 +238,7 @@ class FocusCubit extends Cubit<FocusState> {
       final remaining = state.remainingSeconds - 1;
       if (state.phase == FocusPhase.focus) {
         // No-op until the minute bucket changes.
-        _iconService.showTimerIcon(remaining);
+        _iconService.requestTimerIcon(remaining);
       }
       emit(state.copyWith(remainingSeconds: remaining));
     }
@@ -182,7 +246,6 @@ class FocusCubit extends Cubit<FocusState> {
 
   Future<void> _completePhase({required bool natural}) async {
     _timer?.cancel();
-    _iconService.clearTimerIcon();
 
     if (state.phase == FocusPhase.focus) {
       // Only a fully finished focus session counts toward stats.
@@ -212,11 +275,20 @@ class FocusCubit extends Cubit<FocusState> {
         minutesToday: minutesToday,
         streak: streak,
       ));
-      // A finished focus session rolls straight into its break.
-      if (natural) _startTimer();
+      if (natural) {
+        // A finished focus session rolls straight into its break.
+        _startTimer();
+        _persistSession(breakSeconds);
+        _iconService.requestTimerIcon(breakSeconds);
+      } else {
+        _sessionStore.clear();
+        _iconService.requestUserIcon();
+      }
     } else {
       if (natural) _soundService.playBreakOver();
       _soundService.stopTicking();
+      _sessionStore.clear();
+      _iconService.requestUserIcon();
       final focusSeconds = state.focusMinutes * 60;
       emit(state.copyWith(
         phase: FocusPhase.focus,
@@ -229,9 +301,10 @@ class FocusCubit extends Cubit<FocusState> {
 
   @override
   Future<void> close() {
+    // A running session stays persisted: it keeps counting by wall clock
+    // and is restored when the focus screen opens again.
     _timer?.cancel();
     _soundService.stopTicking();
-    _iconService.clearTimerIcon();
     return super.close();
   }
 }

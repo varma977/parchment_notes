@@ -37,19 +37,35 @@ class MainActivity : FlutterActivity() {
 
     private fun switchIcon(iconName: String?) {
         val pkg = packageName
-        aliases.values.forEach { alias ->
+        val target = aliases[iconName] ?: ".MainActivityDefault"
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            // Atomic batch: no intermediate moment without a launcher entry,
+            // so the system never kills the running task.
+            val settings = aliases.values.map { alias ->
+                PackageManager.ComponentEnabledSetting(
+                    ComponentName(pkg, "$pkg$alias"),
+                    if (alias == target) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+            packageManager.setComponentEnabledSettings(settings)
+        } else {
+            // Enable the new icon first so a launcher entry always exists —
+            // disabling all entries first gets the app task killed.
             packageManager.setComponentEnabledSetting(
-                ComponentName(pkg, "$pkg$alias"),
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                ComponentName(pkg, "$pkg$target"),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP,
             )
+            aliases.values.filter { it != target }.forEach { alias ->
+                packageManager.setComponentEnabledSetting(
+                    ComponentName(pkg, "$pkg$alias"),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
         }
-        val target = aliases[iconName] ?: ".MainActivityDefault"
-        packageManager.setComponentEnabledSetting(
-            ComponentName(pkg, "$pkg$target"),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP,
-        )
     }
 
     private fun getCurrentIcon(): String? {
