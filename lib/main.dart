@@ -16,6 +16,7 @@ import 'package:taskee/features/todo/presentation/bloc/todo_bloc.dart';
 import 'package:taskee/app/routing/go_router.dart';
 import 'package:taskee/features/todo/presentation/bloc/todo_event.dart';
 import 'package:taskee/di/dependency_injection.dart';
+import 'package:taskee/features/focus/data/app_icon_service.dart';
 import 'package:taskee/features/todo/data/datasource/hive_todo_local_datasource.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -37,6 +38,10 @@ Future<void> main() async {
     hiveTodoLocalDataSource: hiveTodoLocalDataSource,
     hiveNoteLocalDatasource: hiveNoteLocalDatasource,
   );
+
+  // If the app was killed mid focus session the launcher icon may still
+  // show a countdown — restore the user's icon.
+  getIt<AppIconService>().resetIfStale();
 
   // ← load saved tab and theme before app starts
   final prefs = await SharedPreferences.getInstance();

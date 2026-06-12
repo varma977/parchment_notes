@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:taskee/features/focus/data/app_icon_service.dart';
+import 'package:taskee/features/focus/data/focus_sound_service.dart';
 import 'package:taskee/features/focus/data/focus_stats_service.dart';
 
 enum FocusPhase { focus, shortBreak, longBreak }
@@ -18,6 +20,7 @@ class FocusState extends Equatable {
   final int focusMinutes;
   final int minutesToday;
   final int streak;
+  final bool tickMuted;
 
   const FocusState({
     required this.phase,
@@ -28,6 +31,7 @@ class FocusState extends Equatable {
     required this.focusMinutes,
     required this.minutesToday,
     required this.streak,
+    required this.tickMuted,
   });
 
   double get progress =>
@@ -44,6 +48,7 @@ class FocusState extends Equatable {
     int? focusMinutes,
     int? minutesToday,
     int? streak,
+    bool? tickMuted,
   }) {
     return FocusState(
       phase: phase ?? this.phase,
@@ -54,6 +59,7 @@ class FocusState extends Equatable {
       focusMinutes: focusMinutes ?? this.focusMinutes,
       minutesToday: minutesToday ?? this.minutesToday,
       streak: streak ?? this.streak,
+      tickMuted: tickMuted ?? this.tickMuted,
     );
   }
 
@@ -67,32 +73,41 @@ class FocusState extends Equatable {
         focusMinutes,
         minutesToday,
         streak,
+        tickMuted,
       ];
 }
 
 class FocusCubit extends Cubit<FocusState> {
-  FocusCubit(this._statsService)
-      : super(const FocusState(
+  FocusCubit(
+    this._statsService,
+    this._soundService,
+    this._iconService, {
+    int initialMinutes = defaultFocusMinutes,
+  }) : super(FocusState(
           phase: FocusPhase.focus,
           status: FocusStatus.idle,
-          remainingSeconds: _defaultFocusMinutes * 60,
-          totalSeconds: _defaultFocusMinutes * 60,
+          remainingSeconds: initialMinutes * 60,
+          totalSeconds: initialMinutes * 60,
           completedSessions: 0,
-          focusMinutes: _defaultFocusMinutes,
+          focusMinutes: initialMinutes,
           minutesToday: 0,
           streak: 0,
+          tickMuted: true,
         )) {
     _loadStats();
   }
 
   final FocusStatsService _statsService;
+  final FocusSoundService _soundService;
+  final AppIconService _iconService;
   Timer? _timer;
 
-  static const int _defaultFocusMinutes = 25;
+  static const int defaultFocusMinutes = 25;
   static const int shortBreakMinutes = 5;
   static const int longBreakMinutes = 15;
   static const int sessionsPerCycle = 4;
-  static const List<int> durationOptions = [15, 25, 45];
+  static const List<int> durationOptions = [5, 10, 15, 20, 25, 30, 45];
+  static const int weeklyChallengeGoal = 35;
 
   Future<void> _loadStats() async {
     final stats = await _statsService.getTodayStats();
@@ -116,16 +131,23 @@ class FocusCubit extends Cubit<FocusState> {
   void start() {
     if (state.isRunning) return;
     _startTimer();
+    _soundService.startTicking();
+    if (state.phase == FocusPhase.focus) {
+      _iconService.showTimerIcon(state.remainingSeconds);
+    }
     emit(state.copyWith(status: FocusStatus.running));
   }
 
   void pause() {
     _timer?.cancel();
+    _soundService.stopTicking();
     emit(state.copyWith(status: FocusStatus.paused));
   }
 
   void reset() {
     _timer?.cancel();
+    _soundService.stopTicking();
+    _iconService.clearTimerIcon();
     emit(state.copyWith(
       status: FocusStatus.idle,
       remainingSeconds: state.totalSeconds,
@@ -133,6 +155,12 @@ class FocusCubit extends Cubit<FocusState> {
   }
 
   void skip() => _completePhase(natural: false);
+
+  void toggleTickSound() {
+    final muted = !state.tickMuted;
+    _soundService.setTickMuted(muted);
+    emit(state.copyWith(tickMuted: muted));
+  }
 
   void _startTimer() {
     _timer?.cancel();
@@ -143,12 +171,18 @@ class FocusCubit extends Cubit<FocusState> {
     if (state.remainingSeconds <= 1) {
       _completePhase(natural: true);
     } else {
-      emit(state.copyWith(remainingSeconds: state.remainingSeconds - 1));
+      final remaining = state.remainingSeconds - 1;
+      if (state.phase == FocusPhase.focus) {
+        // No-op until the minute bucket changes.
+        _iconService.showTimerIcon(remaining);
+      }
+      emit(state.copyWith(remainingSeconds: remaining));
     }
   }
 
   Future<void> _completePhase({required bool natural}) async {
     _timer?.cancel();
+    _iconService.clearTimerIcon();
 
     if (state.phase == FocusPhase.focus) {
       // Only a fully finished focus session counts toward stats.
@@ -157,6 +191,7 @@ class FocusCubit extends Cubit<FocusState> {
       var minutesToday = state.minutesToday;
       var streak = state.streak;
       if (record) {
+        _soundService.playFocusComplete();
         final stats = await _statsService.recordSession(state.focusMinutes);
         minutesToday = stats.minutesToday;
         streak = stats.streak;
@@ -167,6 +202,7 @@ class FocusCubit extends Cubit<FocusState> {
       final breakSeconds =
           (isLongBreak ? longBreakMinutes : shortBreakMinutes) * 60;
 
+      if (!natural) _soundService.stopTicking();
       emit(state.copyWith(
         phase: isLongBreak ? FocusPhase.longBreak : FocusPhase.shortBreak,
         status: natural ? FocusStatus.running : FocusStatus.idle,
@@ -179,6 +215,8 @@ class FocusCubit extends Cubit<FocusState> {
       // A finished focus session rolls straight into its break.
       if (natural) _startTimer();
     } else {
+      if (natural) _soundService.playBreakOver();
+      _soundService.stopTicking();
       final focusSeconds = state.focusMinutes * 60;
       emit(state.copyWith(
         phase: FocusPhase.focus,
@@ -192,6 +230,8 @@ class FocusCubit extends Cubit<FocusState> {
   @override
   Future<void> close() {
     _timer?.cancel();
+    _soundService.stopTicking();
+    _iconService.clearTimerIcon();
     return super.close();
   }
 }

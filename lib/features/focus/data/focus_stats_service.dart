@@ -33,6 +33,21 @@ class FocusStatsService {
     return 0;
   }
 
+  /// Minutes focused for each of the last 7 days, oldest first.
+  Future<List<DayFocus>> getWeekStats() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    return List.generate(7, (i) {
+      final day = now.subtract(Duration(days: 6 - i));
+      final key = _dayKey(day);
+      return DayFocus(
+        day: day,
+        minutes: prefs.getInt('$_kMinutesPrefix$key') ?? 0,
+        sessions: prefs.getInt('$_kSessionsPrefix$key') ?? 0,
+      );
+    });
+  }
+
   Future<FocusStats> recordSession(int minutes) async {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now();
@@ -60,6 +75,18 @@ class FocusStatsService {
       streak: streak,
     );
   }
+}
+
+class DayFocus {
+  final DateTime day;
+  final int minutes;
+  final int sessions;
+
+  const DayFocus({
+    required this.day,
+    required this.minutes,
+    required this.sessions,
+  });
 }
 
 class FocusStats {

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:taskee/app/extension/capital_firstletter_extension.dart';
 import 'package:taskee/app/extension/context_extension.dart';
-import 'package:taskee/app/extension/widget_padding_extension.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
 import 'package:taskee/app/helper/category_utils.dart';
+import 'package:taskee/features/focus/presentation/pages/focus_setup_screen.dart';
 import 'package:taskee/features/shared/cubit/permission_cubit.dart';
 import 'package:taskee/features/shared/cubit/tab_cubit.dart';
+import 'package:taskee/features/todo/domain/entities/todo.dart';
+import 'package:taskee/features/todo/presentation/bloc/todo_bloc.dart';
+import 'package:taskee/features/todo/presentation/bloc/todo_state.dart';
 import 'package:taskee/features/todo/presentation/pages/add/create_taskOrNote_screen.dart';
 import 'package:taskee/main.dart' show pendingShortcutAction;
 import 'package:taskee/features/note/presentation/pages/addNote/widget/note_widget.dart';
@@ -80,19 +84,26 @@ class HomeScreenState extends State<HomeScreen>
     }
   }
 
+  void _toggleSearch() {
+    setState(() {
+      _searchVisible = !_searchVisible;
+      if (!_searchVisible) _searchQuery = '';
+    });
+  }
+
   Widget _buildCategoryFilterBar() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       height: 48,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: _categories.length,
         itemBuilder: (context, index) {
           final category = _categories[index];
           final isSelected = _selectedCategory == category;
           return Padding(
-            padding: const EdgeInsets.only(right: 3),
+            padding: const EdgeInsets.only(right: 5),
             child: ChoiceChip(
               label: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -105,7 +116,7 @@ class HomeScreenState extends State<HomeScreen>
                         : AppColors.getTextColor(context)
                             .withValues(alpha: 0.7),
                   ),
-                  const SizedBox(width: 1),
+                  const SizedBox(width: 3),
                   Text(category),
                 ],
               ),
@@ -129,71 +140,6 @@ class HomeScreenState extends State<HomeScreen>
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildTabAndSearchRow() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      children: [
-        Expanded(child: _buildTabBar(_tabController)),
-        const SizedBox(width: 8),
-        GestureDetector(
-          onTap: () => setState(() {
-            _searchVisible = !_searchVisible;
-            if (!_searchVisible) _searchQuery = '';
-          }),
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: _searchVisible
-                  ? (isDark ? AppColors.accent : AppColors.accentLight)
-                  : AppColors.getSurfaceVariant(context),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              _searchVisible ? Icons.close_rounded : Icons.search_rounded,
-              size: 18,
-              color: _searchVisible
-                  ? (isDark ? AppColors.background : Colors.white)
-                  : AppColors.getTextColor(context),
-            ),
-          ),
-        ),
-      ],
-    ).paddingSymmetric(horizontal: 20);
-  }
-
-  Widget _buildTabBar(TabController controller) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.getSurfaceVariant(context),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: IntrinsicWidth(
-        child: TabBar(
-          controller: controller,
-          indicator: BoxDecoration(
-            color: isDark ? AppColors.accentMuted : AppColors.accentMutedLight,
-            borderRadius: BorderRadius.circular(30),
-          ),
-          indicatorSize: TabBarIndicatorSize.tab,
-          dividerColor: Colors.transparent,
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          labelStyle: AppTypography.labelLg.copyWith(
-            fontSize: 13.5,
-            fontWeight: FontWeight.bold,
-          ),
-          labelColor: AppColors.getTextColor(context),
-          unselectedLabelColor: isDark ? Colors.white38 : Colors.black38,
-          tabs: [
-            Tab(text: 'TASKS').paddingSymmetric(horizontal: 14),
-            Tab(text: 'NOTES').paddingSymmetric(horizontal: 14),
-          ],
-        ),
       ),
     );
   }
@@ -309,9 +255,85 @@ class HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _buildBottomBar(BuildContext context, int tabIndex) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pillColor = isDark ? AppColors.surface : const Color(0xFF1C1B29);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: pillColor,
+              borderRadius: BorderRadius.circular(40),
+              border: isDark
+                  ? Border.all(color: AppColors.getBorderColor(context))
+                  : null,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _NavItem(
+                  icon: Icons.home_rounded,
+                  label: 'Tasks',
+                  active: tabIndex == 0,
+                  onTap: () => context.read<TabCubit>().changeTab(0),
+                ),
+                _NavItem(
+                  icon: Icons.sticky_note_2_outlined,
+                  label: 'Notes',
+                  active: tabIndex == 1,
+                  onTap: () => context.read<TabCubit>().changeTab(1),
+                ),
+                _NavItem(
+                  icon: Icons.timer_outlined,
+                  label: 'Focus',
+                  active: false,
+                  onTap: () => context.gotTo(const FocusSetupScreen()),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: () => context.gotTo(const CreateTaskOrNoteScreen()),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark ? AppColors.accent : AppColors.accentLight,
+                boxShadow: [
+                  BoxShadow(
+                    color: (isDark ? AppColors.accent : AppColors.accentLight)
+                        .withValues(alpha: 0.4),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Icon(
+                Icons.add_rounded,
+                size: 28,
+                color: isDark ? AppColors.background : Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return BlocListener<TabCubit, int>(
       listener: (context, tabIndex) {
         if (_tabController.index != tabIndex) {
@@ -319,47 +341,222 @@ class HomeScreenState extends State<HomeScreen>
         }
       },
       child: Scaffold(
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => context.gotTo(const CreateTaskOrNoteScreen()),
-          backgroundColor: isDark ? AppColors.accent : AppColors.accentLight,
-          foregroundColor: isDark ? AppColors.background : Colors.white,
-          child: const Icon(Icons.add),
-        ),
         body: AppGradient(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const UserInfoWidget(),
-              BlocBuilder<PermissionCubit, PermissionState>(
-                builder: (context, permissions) =>
-                    _buildPermissionBanner(permissions),
-              ),
-              const SizedBox(height: 8),
-              _buildCategoryFilterBar(),
-              const SizedBox(height: 12),
-              _buildTabAndSearchRow(),
-              if (_searchVisible) _buildSearchBar(),
-              const SizedBox(height: 8),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    TaskWidget(
-                      selectedCategory: _selectedCategory,
-                      searchQuery: _searchQuery,
-                    ),
-                    NoteWidget(
-                      selectedCategory: _selectedCategory,
-                      searchQuery: _searchQuery,
-                    ),
-                  ],
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                UserInfoWidget(
+                  onSearchTap: _toggleSearch,
+                  searchVisible: _searchVisible,
                 ),
-              ),
-            ],
+                BlocBuilder<PermissionCubit, PermissionState>(
+                  builder: (context, permissions) =>
+                      _buildPermissionBanner(permissions),
+                ),
+                const SizedBox(height: 8),
+                const _UpNextBanner(),
+                const SizedBox(height: 4),
+                _buildCategoryFilterBar(),
+                if (_searchVisible) _buildSearchBar(),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      TaskWidget(
+                        selectedCategory: _selectedCategory,
+                        searchQuery: _searchQuery,
+                      ),
+                      NoteWidget(
+                        selectedCategory: _selectedCategory,
+                        searchQuery: _searchQuery,
+                      ),
+                    ],
+                  ),
+                ),
+                BlocBuilder<TabCubit, int>(
+                  builder: (context, tabIndex) =>
+                      _buildBottomBar(context, tabIndex),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        padding:
+            EdgeInsets.symmetric(horizontal: active ? 16 : 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: active ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: active ? const Color(0xFF1C1B29) : Colors.white60,
+            ),
+            if (active) ...[
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: AppTypography.labelLg.copyWith(
+                  color: const Color(0xFF1C1B29),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Purple highlight card — pending count and the next task due.
+class _UpNextBanner extends StatelessWidget {
+  const _UpNextBanner();
+
+  Todo? _nextTask(List<Todo> todos) {
+    final pending = todos.where((t) => !t.isCompleted).toList()
+      ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+    if (pending.isEmpty) return null;
+    // Prefer the first task still ahead of now; otherwise the most overdue.
+    final now = DateTime.now();
+    return pending.firstWhere(
+      (t) => t.dueAt.isAfter(now),
+      orElse: () => pending.first,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BlocBuilder<TodoBloc, TodoState>(
+      builder: (context, state) {
+        if (state is! TodoLoadedState) return const SizedBox.shrink();
+        final todos = state.todoModel.todoList;
+        final pendingCount = todos.where((t) => !t.isCompleted).length;
+        if (pendingCount == 0) return const SizedBox.shrink();
+
+        final next = _nextTask(todos)!;
+        final isOverdue = next.dueAt.isBefore(DateTime.now());
+        final timeStr = MaterialLocalizations.of(context).formatTimeOfDay(
+          TimeOfDay.fromDateTime(next.dueAt),
+          alwaysUse24HourFormat: MediaQuery.of(context).alwaysUse24HourFormat,
+        );
+        final textColor =
+            isDark ? AppColors.textPrimary : const Color(0xFF1C1442);
+
+        return GestureDetector(
+          onTap: () => context.read<TabCubit>().changeTab(0),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.accentMuted
+                  : AppColors.accentMutedLight,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'YOU HAVE $pendingCount\nPENDING TASK${pendingCount == 1 ? '' : 'S'}',
+                        style: AppTypography.h4.copyWith(
+                          color: textColor,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_outward_rounded,
+                      size: 20,
+                      color: textColor,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        next.title.capitalizeFirst(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodyLg.copyWith(
+                          color: textColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.12)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        isOverdue ? 'overdue' : 'next',
+                        style: AppTypography.labelSm.copyWith(
+                          color: isOverdue ? AppColors.error : textColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  timeStr,
+                  style: AppTypography.bodySm.copyWith(
+                    color: textColor.withValues(alpha: 0.6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

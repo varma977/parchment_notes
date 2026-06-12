@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:taskee/app/extension/capital_firstletter_extension.dart';
 import 'package:taskee/app/extension/context_extension.dart';
-import 'package:taskee/app/extension/widget_padding_extension.dart';
 import 'package:taskee/app/helper/app_utils.dart';
+import 'package:taskee/app/helper/category_utils.dart';
 import 'package:taskee/app/theme/app_assets.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
@@ -12,7 +13,6 @@ import 'package:taskee/features/todo/presentation/bloc/todo_bloc.dart';
 import 'package:taskee/features/todo/presentation/bloc/todo_event.dart';
 import 'package:taskee/features/todo/presentation/bloc/todo_state.dart';
 import 'package:taskee/features/todo/presentation/pages/add/create_taskOrNote_screen.dart';
-import 'package:taskee/features/todo/presentation/pages/home/widget/todo_list_item.dart';
 
 class TaskWidget extends StatelessWidget {
   final String selectedCategory;
@@ -26,6 +26,74 @@ class TaskWidget extends StatelessWidget {
 
   void onClickUndo(Todo todo, BuildContext context) {
     context.read<TodoBloc>().add(TodoItemUndoDeletedEvent(todo));
+  }
+
+  void _deleteTodo(BuildContext context, Todo todo) {
+    context.read<TodoBloc>().add(TodoItemDeletedEvent(todo.id));
+    AppUtils.showSnackBar(
+      context: context,
+      message: '${todo.title} deleted',
+      label: 'Undo',
+      onPress: () => onClickUndo(todo, context),
+    );
+  }
+
+  void _showTaskActions(BuildContext context, Todo todo) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? AppColors.surface : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.getTextColor(context).withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (!todo.isCompleted)
+              ListTile(
+                leading: Icon(
+                  Icons.play_circle_outline_rounded,
+                  color: AppColors.getAccent(context),
+                ),
+                title: Text(
+                  'Focus on this task',
+                  style: AppTypography.bodyLg.copyWith(
+                    color: AppColors.getTextColor(context),
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  context.gotTo(FocusScreen(taskTitle: todo.title));
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded,
+                  color: AppColors.error),
+              title: Text(
+                'Delete task',
+                style: AppTypography.bodyLg.copyWith(color: AppColors.error),
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _deleteTodo(context, todo);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -73,47 +141,31 @@ class TaskWidget extends StatelessWidget {
             );
           }
 
-          final pending = filteredTodos.where((t) => !t.isCompleted).length;
-          final done = filteredTodos.where((t) => t.isCompleted).length;
-
-          return ListView(
-            padding: pagePadding,
-            children: [
-              _StatsBar(pending: pending, done: done),
-              const SizedBox(height: 4),
-              ...filteredTodos.map(
-                (todo) => TodoListItem(
-                  todo: todo,
-                  onClickItem: () {
-                    context.gotTo(
-                      CreateTaskOrNoteScreen(
-                        todo: todo,
-                        isUpdateTaskscreen: true,
-                      ),
-                    );
-                  },
-                  onClickDelete: () {
-                    context
-                        .read<TodoBloc>()
-                        .add(TodoItemDeletedEvent(todo.id));
-                    AppUtils.showSnackBar(
-                      context: context,
-                      message: '${todo.title} deleted',
-                      label: 'Undo',
-                      onPress: () => onClickUndo(todo, context),
-                    );
-                  },
-                  onToggleComplete: () {
-                    context
-                        .read<TodoBloc>()
-                        .add(TodoItemToggleCompletedEvent(todo));
-                  },
-                  onStartFocus: () {
-                    context.gotTo(FocusScreen(taskTitle: todo.title));
-                  },
+          return GridView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.25,
+            ),
+            itemCount: filteredTodos.length,
+            itemBuilder: (context, index) {
+              final todo = filteredTodos[index];
+              return _TaskCard(
+                todo: todo,
+                onTap: () => context.gotTo(
+                  CreateTaskOrNoteScreen(
+                    todo: todo,
+                    isUpdateTaskscreen: true,
+                  ),
                 ),
-              ),
-            ],
+                onLongPress: () => _showTaskActions(context, todo),
+                onToggleComplete: () => context
+                    .read<TodoBloc>()
+                    .add(TodoItemToggleCompletedEvent(todo)),
+              );
+            },
           );
         }
         return Text('State: ${state.runtimeType}');
@@ -122,99 +174,152 @@ class TaskWidget extends StatelessWidget {
   }
 }
 
-class _StatsBar extends StatelessWidget {
-  const _StatsBar({required this.pending, required this.done});
+/// Reference-style grid card — category icon, circular check, title, due.
+class _TaskCard extends StatelessWidget {
+  final Todo todo;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onToggleComplete;
 
-  final int pending;
-  final int done;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.getGreyCard(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.getBorderColor(context)),
-      ),
-      child: Row(
-        children: [
-          _StatChip(
-            icon: Icons.radio_button_unchecked_rounded,
-            label: '$pending pending',
-            color: isDark ? const Color(0xFFFFB74D) : const Color(0xFFE65100),
-          ),
-          const SizedBox(width: 16),
-          _StatChip(
-            icon: Icons.check_circle_outline_rounded,
-            label: '$done done',
-            color: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
-          ),
-          const Spacer(),
-          if (pending + done > 0)
-            _ProgressPill(done: done, total: pending + done),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.icon,
-    required this.label,
-    required this.color,
+  const _TaskCard({
+    required this.todo,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onToggleComplete,
   });
 
-  final IconData icon;
-  final String label;
-  final Color color;
+  bool get _isOverdue =>
+      !todo.isCompleted && todo.dueAt.isBefore(DateTime.now());
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: AppTypography.bodySm.copyWith(
-            color: color,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+  String _dueLabel(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final timeStr = localizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(todo.dueAt),
+      alwaysUse24HourFormat: MediaQuery.of(context).alwaysUse24HourFormat,
     );
+
+    if (!todo.isCompleted) {
+      final now = DateTime.now();
+      if (todo.dueAt.isBefore(now)) return 'Overdue · $timeStr';
+
+      final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = today.add(const Duration(days: 1));
+      final dueDay =
+          DateTime(todo.dueAt.year, todo.dueAt.month, todo.dueAt.day);
+
+      if (dueDay == today) return 'Today · $timeStr';
+      if (dueDay == tomorrow) return 'Tomorrow · $timeStr';
+    }
+
+    return '${localizations.formatShortDate(todo.dueAt)} · $timeStr';
   }
-}
-
-class _ProgressPill extends StatelessWidget {
-  const _ProgressPill({required this.done, required this.total});
-
-  final int done;
-  final int total;
 
   @override
   Widget build(BuildContext context) {
-    final pct = done / total;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: 64,
-      height: 6,
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceVariant : AppColors.surfaceVariantLight,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: FractionallySizedBox(
-        widthFactor: pct,
-        alignment: Alignment.centerLeft,
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.accent : AppColors.accentLight,
-            borderRadius: BorderRadius.circular(99),
+    final categoryColor = CategoryUtils.getColor(todo.category);
+    final isOverdue = _isOverdue;
+    final textColor = AppColors.getTextColor(context);
+
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.getGreyCard(context),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isOverdue
+                ? AppColors.error.withValues(alpha: 0.45)
+                : AppColors.getBorderColor(context),
+            width: isOverdue ? 1.5 : 1,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: categoryColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    CategoryUtils.getIcon(todo.category),
+                    size: 16,
+                    color: categoryColor,
+                  ),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: onToggleComplete,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: todo.isCompleted
+                          ? AppColors.getAccent(context)
+                          : Colors.transparent,
+                      border: Border.all(
+                        color: todo.isCompleted
+                            ? AppColors.getAccent(context)
+                            : textColor.withValues(alpha: 0.35),
+                        width: 1.6,
+                      ),
+                    ),
+                    child: todo.isCompleted
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? AppColors.background
+                                : Colors.white,
+                          )
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              todo.title.capitalizeFirst(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.h4.copyWith(
+                fontSize: 16,
+                height: 1.25,
+                color: todo.isCompleted
+                    ? textColor.withValues(alpha: 0.4)
+                    : textColor,
+                decoration:
+                    todo.isCompleted ? TextDecoration.lineThrough : null,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _dueLabel(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.bodySm.copyWith(
+                color: isOverdue
+                    ? AppColors.error
+                    : textColor.withValues(alpha: 0.45),
+                fontWeight: isOverdue ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+          ],
         ),
       ),
     );

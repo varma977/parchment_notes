@@ -9,11 +9,14 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val channel = "com.localhostsoftwares.notes/icon"
 
-    private val aliases = mapOf(
-        null to ".MainActivityDefault",
-        "AppIcon-Dark" to ".MainActivityDark",
-        "AppIcon-Vibrant" to ".MainActivityVibrant",
-    )
+    private val timerBuckets = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 45)
+
+    private val aliases: Map<String?, String> = buildMap {
+        put(null, ".MainActivityDefault")
+        put("AppIcon-Dark", ".MainActivityDark")
+        put("AppIcon-Vibrant", ".MainActivityVibrant")
+        timerBuckets.forEach { put("Timer-$it", ".MainActivityTimer$it") }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

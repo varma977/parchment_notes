@@ -9,17 +9,27 @@ import 'package:taskee/app/theme/app_typography.dart';
 import 'package:taskee/di/dependency_injection.dart';
 import 'package:taskee/features/focus/presentation/cubit/focus_cubit.dart';
 
-/// Immersive Pomodoro screen — breathing aurora background, glowing
-/// progress ring, session dots and daily focus stats.
+/// Immersive Pomodoro timer — gradient tick ring, rotating encouragement,
+/// session dots, ticking sound and daily focus stats.
 class FocusScreen extends StatelessWidget {
   final String? taskTitle;
+  final int initialMinutes;
 
-  const FocusScreen({super.key, this.taskTitle});
+  const FocusScreen({
+    super.key,
+    this.taskTitle,
+    this.initialMinutes = FocusCubit.defaultFocusMinutes,
+  });
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => getIt<FocusCubit>(),
+      create: (_) => FocusCubit(
+        getIt(),
+        getIt(),
+        getIt(),
+        initialMinutes: initialMinutes,
+      ),
       child: _FocusView(taskTitle: taskTitle),
     );
   }
@@ -37,6 +47,18 @@ class _FocusView extends StatefulWidget {
 class _FocusViewState extends State<_FocusView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _breath;
+
+  static const _focusPhrases = [
+    'YOU ARE\nDOING\nGREAT',
+    'STAY\nWITH\nIT',
+    'ONE THING\nAT A\nTIME',
+    'DEEP WORK\nDEEP\nCALM',
+  ];
+  static const _breakPhrases = [
+    'BREATHE\nIN AND\nOUT',
+    'STRETCH\nA\nLITTLE',
+    'REST IS\nPART OF\nWORK',
+  ];
 
   @override
   void initState() {
@@ -64,26 +86,18 @@ class _FocusViewState extends State<_FocusView>
     }
   }
 
-  String _phaseLabel(FocusPhase phase) {
-    switch (phase) {
-      case FocusPhase.focus:
-        return 'DEEP FOCUS';
-      case FocusPhase.shortBreak:
-        return 'SHORT BREAK';
-      case FocusPhase.longBreak:
-        return 'LONG BREAK';
-    }
+  String _phrase(FocusState state) {
+    final phrases =
+        state.phase == FocusPhase.focus ? _focusPhrases : _breakPhrases;
+    // Rotate the phrase every 20 seconds of the running phase.
+    final elapsed = state.totalSeconds - state.remainingSeconds;
+    return phrases[(elapsed ~/ 20) % phrases.length];
   }
 
-  IconData _phaseIcon(FocusPhase phase) {
-    switch (phase) {
-      case FocusPhase.focus:
-        return Icons.bolt_rounded;
-      case FocusPhase.shortBreak:
-        return Icons.coffee_rounded;
-      case FocusPhase.longBreak:
-        return Icons.spa_rounded;
-    }
+  String _subtitle(FocusState state) {
+    if (state.status == FocusStatus.paused) return 'paused';
+    if (state.status == FocusStatus.idle) return 'ready?';
+    return state.phase == FocusPhase.focus ? 'just focus' : 'take a break';
   }
 
   String _formatTime(int seconds) {
@@ -113,21 +127,19 @@ class _FocusViewState extends State<_FocusView>
                   children: [
                     _buildTopBar(context),
                     const Spacer(),
-                    _buildPhaseChip(state, color),
-                    const SizedBox(height: 28),
-                    _buildRing(state, color),
-                    const SizedBox(height: 28),
+                    _buildRingAndPhrase(state, color),
+                    const SizedBox(height: 26),
                     _SessionDots(
                       completedSessions: state.completedSessions,
                       color: color,
                     ),
-                    const SizedBox(height: 20),
-                    _buildDurationChips(state, color, cubit),
                     const Spacer(),
                     _buildControls(state, color, isDark, cubit),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 18),
+                    _buildSoundToggle(state, cubit),
+                    const SizedBox(height: 16),
                     _buildStatsFooter(state),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
@@ -143,13 +155,45 @@ class _FocusViewState extends State<_FocusView>
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(
         children: [
+          Expanded(
+            child: widget.taskTitle == null
+                ? const SizedBox.shrink()
+                : Row(
+                    children: [
+                      Icon(
+                        Icons.push_pin_rounded,
+                        size: 14,
+                        color: AppColors.getAccent(context),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          widget.taskTitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelLg.copyWith(
+                            color: AppColors.getTextColor(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
           GestureDetector(
             onTap: () => Navigator.of(context).pop(),
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.getSurfaceVariant(context),
-                borderRadius: BorderRadius.circular(14),
+                color: AppColors.getGreyCard(context),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Icon(
                 Icons.close_rounded,
@@ -158,186 +202,96 @@ class _FocusViewState extends State<_FocusView>
               ),
             ),
           ),
-          Expanded(
-            child: widget.taskTitle == null
-                ? const SizedBox.shrink()
-                : Center(
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 12),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.getSurfaceVariant(context),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.getBorderColor(context),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.push_pin_rounded,
-                            size: 13,
-                            color: AppColors.getAccent(context),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              widget.taskTitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.labelMd.copyWith(
-                                color: AppColors.getTextColor(context),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-          ),
-          // Mirrors the close button so the title chip stays centered.
-          const SizedBox(width: 38),
         ],
       ),
     );
   }
 
-  Widget _buildPhaseChip(FocusState state, Color color) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 350),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
+  Widget _buildRingAndPhrase(FocusState state, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_phaseIcon(state.phase), size: 15, color: color),
-          const SizedBox(width: 6),
-          Text(
-            _phaseLabel(state.phase),
-            style: AppTypography.labelMd.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2,
+          AnimatedBuilder(
+            animation: _breath,
+            builder: (context, child) {
+              final t = Curves.easeInOut.transform(_breath.value);
+              final scale = state.isRunning ? 1 + 0.02 * t : 1.0;
+              return Transform.scale(scale: scale, child: child);
+            },
+            child: SizedBox(
+              width: 230,
+              height: 230,
+              child: CustomPaint(
+                painter: _TickRingPainter(
+                  progress: state.progress,
+                  color: color,
+                  mutedColor:
+                      AppColors.getTextColor(context).withValues(alpha: 0.12),
+                ),
+                child: Center(
+                  child: Container(
+                    width: 158,
+                    height: 158,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.getGreyCard(context),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.18),
+                          blurRadius: 30,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _formatTime(state.remainingSeconds),
+                          style: AppTypography.displayMd.copyWith(
+                            fontSize: 38,
+                            color: AppColors.getTextColor(context),
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          _subtitle(state),
+                          style: AppTypography.bodySm.copyWith(
+                            color: AppColors.getTextColor(context)
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 600),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              child: Text(
+                _phrase(state),
+                key: ValueKey(_phrase(state)),
+                textAlign: TextAlign.right,
+                style: AppTypography.displayMd.copyWith(
+                  fontSize: 30,
+                  height: 1.1,
+                  color: AppColors.getTextColor(context),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                ),
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildRing(FocusState state, Color color) {
-    return AnimatedBuilder(
-      animation: _breath,
-      builder: (context, child) {
-        final t = Curves.easeInOut.transform(_breath.value);
-        final scale = state.isRunning ? 1 + 0.02 * t : 1.0;
-        return Transform.scale(scale: scale, child: child);
-      },
-      child: SizedBox(
-        width: 268,
-        height: 268,
-        child: CustomPaint(
-          painter: _FocusRingPainter(
-            progress: state.progress,
-            color: color,
-            trackColor: AppColors.getSurfaceVariant(context),
-          ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _formatTime(state.remainingSeconds),
-                  style: AppTypography.displayLg.copyWith(
-                    fontSize: 58,
-                    color: AppColors.getTextColor(context),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  state.status == FocusStatus.running
-                      ? 'stay in the zone'
-                      : state.status == FocusStatus.paused
-                          ? 'paused'
-                          : 'ready when you are',
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.getTextColor(context)
-                        .withValues(alpha: 0.45),
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDurationChips(
-    FocusState state,
-    Color color,
-    FocusCubit cubit,
-  ) {
-    final visible =
-        state.status == FocusStatus.idle && state.phase == FocusPhase.focus;
-    return SizedBox(
-      height: 36,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 250),
-        opacity: visible ? 1 : 0,
-        child: IgnorePointer(
-          ignoring: !visible,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: FocusCubit.durationOptions.map((minutes) {
-              final selected = state.focusMinutes == minutes;
-              return GestureDetector(
-                onTap: () => cubit.selectDuration(minutes),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 5),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? color.withValues(alpha: 0.18)
-                        : AppColors.getSurfaceVariant(context),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: selected
-                          ? color.withValues(alpha: 0.6)
-                          : Colors.transparent,
-                    ),
-                  ),
-                  child: Text(
-                    '$minutes min',
-                    style: AppTypography.labelMd.copyWith(
-                      color: selected
-                          ? color
-                          : AppColors.getTextColor(context)
-                              .withValues(alpha: 0.6),
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
       ),
     );
   }
@@ -351,11 +305,18 @@ class _FocusViewState extends State<_FocusView>
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _RoundIconButton(
-          icon: Icons.refresh_rounded,
-          onTap: cubit.reset,
+        _RoundButton(
+          size: 56,
+          onTap: cubit.skip,
+          child: Text(
+            'Skip',
+            style: AppTypography.labelMd.copyWith(
+              color: AppColors.getTextColor(context).withValues(alpha: 0.7),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
-        const SizedBox(width: 28),
+        const SizedBox(width: 26),
         GestureDetector(
           onTap: () {
             HapticFeedback.lightImpact();
@@ -363,19 +324,19 @@ class _FocusViewState extends State<_FocusView>
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),
-            width: 80,
-            height: 80,
+            width: 84,
+            height: 84,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [color, color.withValues(alpha: 0.75)],
+              color: color,
+              border: Border.all(
+                color: color.withValues(alpha: 0.25),
+                width: 6,
               ),
               boxShadow: [
                 BoxShadow(
                   color: color.withValues(alpha: state.isRunning ? 0.5 : 0.3),
-                  blurRadius: state.isRunning ? 30 : 18,
+                  blurRadius: state.isRunning ? 28 : 16,
                   offset: const Offset(0, 8),
                 ),
               ],
@@ -389,12 +350,45 @@ class _FocusViewState extends State<_FocusView>
             ),
           ),
         ),
-        const SizedBox(width: 28),
-        _RoundIconButton(
-          icon: Icons.skip_next_rounded,
-          onTap: cubit.skip,
+        const SizedBox(width: 26),
+        _RoundButton(
+          size: 56,
+          onTap: cubit.reset,
+          child: Icon(
+            Icons.stop_rounded,
+            size: 24,
+            color: AppColors.getTextColor(context).withValues(alpha: 0.7),
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSoundToggle(FocusState state, FocusCubit cubit) {
+    final color = AppColors.getAccent(context);
+    return GestureDetector(
+      onTap: cubit.toggleTickSound,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            state.tickMuted
+                ? Icons.volume_off_rounded
+                : Icons.volume_up_rounded,
+            size: 17,
+            color: color,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            state.tickMuted ? 'Unmute Ticking' : 'Mute Ticking',
+            style: AppTypography.labelMd.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -453,29 +447,37 @@ class _FocusViewState extends State<_FocusView>
   }
 }
 
-class _RoundIconButton extends StatelessWidget {
-  final IconData icon;
+class _RoundButton extends StatelessWidget {
+  final Widget child;
   final VoidCallback onTap;
+  final double size;
 
-  const _RoundIconButton({required this.icon, required this.onTap});
+  const _RoundButton({
+    required this.child,
+    required this.onTap,
+    required this.size,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 52,
-        height: 52,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: AppColors.getSurfaceVariant(context),
+          color: AppColors.getGreyCard(context),
           border: Border.all(color: AppColors.getBorderColor(context)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        child: Icon(
-          icon,
-          size: 24,
-          color: AppColors.getTextColor(context).withValues(alpha: 0.7),
-        ),
+        child: Center(child: child),
       ),
     );
   }
@@ -569,87 +571,71 @@ class _BreathingBackground extends StatelessWidget {
   }
 }
 
-/// Track + glowing gradient arc + end knob.
-class _FocusRingPainter extends CustomPainter {
+/// Ring of radial tick marks — elapsed ticks glow with a gradient,
+/// remaining ticks stay muted; a knob marks the progress head.
+class _TickRingPainter extends CustomPainter {
   final double progress;
   final Color color;
-  final Color trackColor;
+  final Color mutedColor;
 
-  _FocusRingPainter({
+  _TickRingPainter({
     required this.progress,
     required this.color,
-    required this.trackColor,
+    required this.mutedColor,
   });
+
+  static const int tickCount = 72;
+  static const _gradientEnd = Color(0xFFFF6B8A);
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 14;
-    const startAngle = -math.pi / 2;
-    final sweepAngle = 2 * math.pi * progress.clamp(0.0, 1.0);
-    final rect = Rect.fromCircle(center: center, radius: radius);
+    final outerRadius = size.width / 2;
+    final clamped = progress.clamp(0.0, 1.0);
 
-    final trackPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..color = trackColor;
-    canvas.drawCircle(center, radius, trackPaint);
+    for (int i = 0; i < tickCount; i++) {
+      final fraction = i / tickCount;
+      final angle = -math.pi / 2 + 2 * math.pi * fraction;
+      final isElapsed = fraction < clamped;
 
-    // Minute ticks on the track.
-    final tickPaint = Paint()
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..color = trackColor.withValues(alpha: 0.9);
-    for (int i = 0; i < 12; i++) {
-      final angle = i * math.pi / 6;
-      final outer = center +
-          Offset(math.cos(angle), math.sin(angle)) * (radius - 16);
-      final inner = center +
-          Offset(math.cos(angle), math.sin(angle)) * (radius - 22);
-      canvas.drawLine(inner, outer, tickPaint);
+      final tickLength = isElapsed ? 14.0 : 9.0;
+      final paint = Paint()
+        ..strokeWidth = isElapsed ? 3.5 : 2.5
+        ..strokeCap = StrokeCap.round
+        ..color = isElapsed
+            ? Color.lerp(color, _gradientEnd, fraction)!
+            : mutedColor;
+
+      final dir = Offset(math.cos(angle), math.sin(angle));
+      canvas.drawLine(
+        center + dir * (outerRadius - tickLength),
+        center + dir * outerRadius,
+        paint,
+      );
     }
 
-    if (sweepAngle <= 0) return;
+    if (clamped <= 0) return;
 
-    final glowPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: 0.45)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
-    canvas.drawArc(rect, startAngle, sweepAngle, false, glowPaint);
-
-    final arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        startAngle: 0,
-        endAngle: 2 * math.pi,
-        transform: const GradientRotation(startAngle),
-        colors: [color.withValues(alpha: 0.35), color],
-        stops: const [0.0, 1.0],
-      ).createShader(rect);
-    canvas.drawArc(rect, startAngle, sweepAngle, false, arcPaint);
-
-    // Knob at the head of the arc.
-    final knobAngle = startAngle + sweepAngle;
+    // Knob at the progress head.
+    final knobAngle = -math.pi / 2 + 2 * math.pi * clamped;
+    final knobColor = Color.lerp(color, _gradientEnd, clamped)!;
     final knobCenter = center +
-        Offset(math.cos(knobAngle), math.sin(knobAngle)) * radius;
+        Offset(math.cos(knobAngle), math.sin(knobAngle)) *
+            (outerRadius - 24);
     canvas.drawCircle(
       knobCenter,
-      9,
+      10,
       Paint()
-        ..color = color.withValues(alpha: 0.4)
+        ..color = knobColor.withValues(alpha: 0.45)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
-    canvas.drawCircle(knobCenter, 7, Paint()..color = color);
-    canvas.drawCircle(knobCenter, 3, Paint()..color = Colors.white);
+    canvas.drawCircle(knobCenter, 8, Paint()..color = knobColor);
+    canvas.drawCircle(knobCenter, 3.2, Paint()..color = Colors.white);
   }
 
   @override
-  bool shouldRepaint(_FocusRingPainter oldDelegate) =>
+  bool shouldRepaint(_TickRingPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.color != color ||
-      oldDelegate.trackColor != trackColor;
+      oldDelegate.mutedColor != mutedColor;
 }

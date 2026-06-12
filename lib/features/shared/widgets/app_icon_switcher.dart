@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:taskee/app/theme/app_colors.dart';
 import 'package:taskee/app/theme/app_typography.dart';
+import 'package:taskee/features/focus/data/app_icon_service.dart';
 
 const _iconChannel = MethodChannel('com.localhostsoftwares.notes/icon');
 
@@ -77,6 +78,7 @@ class _AppIconSwitcherState extends State<AppIconSwitcher> {
     if (!_supported) return;
     try {
       await _iconChannel.invokeMethod('setIcon', opt.iconName);
+      await AppIconService.saveUserIcon(opt.iconName);
       if (mounted) setState(() => _currentIconName = opt.iconName);
     } catch (_) {}
   }

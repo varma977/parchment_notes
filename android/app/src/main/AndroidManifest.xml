@@ -24,9 +24,10 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- No LAUNCHER category here: the activity-aliases below own the
+                 launcher entry so the icon can be swapped without duplicates. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
 
@@ -89,6 +90,201 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 1 min -->
+        <activity-alias
+            android:name=".MainActivityTimer1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 2 min -->
+        <activity-alias
+            android:name=".MainActivityTimer2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 3 min -->
+        <activity-alias
+            android:name=".MainActivityTimer3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_3"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 4 min -->
+        <activity-alias
+            android:name=".MainActivityTimer4"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_4"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 5 min -->
+        <activity-alias
+            android:name=".MainActivityTimer5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_5"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 6 min -->
+        <activity-alias
+            android:name=".MainActivityTimer6"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_6"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 7 min -->
+        <activity-alias
+            android:name=".MainActivityTimer7"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_7"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 8 min -->
+        <activity-alias
+            android:name=".MainActivityTimer8"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_8"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 9 min -->
+        <activity-alias
+            android:name=".MainActivityTimer9"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_9"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 10 min -->
+        <activity-alias
+            android:name=".MainActivityTimer10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_10"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 15 min -->
+        <activity-alias
+            android:name=".MainActivityTimer15"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_15"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 20 min -->
+        <activity-alias
+            android:name=".MainActivityTimer20"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_20"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 25 min -->
+        <activity-alias
+            android:name=".MainActivityTimer25"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_25"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 30 min -->
+        <activity-alias
+            android:name=".MainActivityTimer30"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_30"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Focus countdown icon: 45 min -->
+        <activity-alias
+            android:name=".MainActivityTimer45"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_timer_45"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
